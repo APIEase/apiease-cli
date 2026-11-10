@@ -461,7 +461,7 @@ Create the home directory:
 mkdir -p ~/.apiease
 ```
 
-Select the active environment:
+Select the default environment for commands that omit `--environment`:
 
 ```bash
 printf 'local\n' > ~/.apiease/environment
@@ -473,13 +473,21 @@ Create the matching env file:
 printf 'APIEASE_API_KEY=your-local-api-key\nAPIEASE_BASE_URL=https://app-admin.apiease.com\nAPIEASE_SHOP_DOMAIN=yourstore.myshopify.com\n' > ~/.apiease/.env.local
 ```
 
-Supported environment names are:
+Common environment names are:
 
 - `local`
 - `staging`
 - `production`
 
-You can still override any value per command with `--api-key`, `--base-url`, or `--shop-domain`, but most teams should keep the shared defaults in `~/.apiease`.
+Custom names such as `qa-us_2.1` are also supported when the matching env file exists.
+
+To select an env file for one invocation, add `--environment <name>` after the command. For example, read a saved request using the local file created above:
+
+```bash
+apiease read request --request-handle product-details-proxy --environment local
+```
+
+The flag reads `~/.apiease/.env.local` directly without reading or changing `~/.apiease/environment`. The selected file must exist and be readable even if other sources supply all connection values. Each setting uses its explicit `--api-key`, `--base-url`, or `--shop-domain` value first, then its corresponding process variable, then the selected file. See [apiease-cli](https://docs.apiease.com/docs/developers/apiease-cli) for supported commands, valid names, and configuration errors.
 
 ## Copy the starter resources into your project
 
@@ -836,6 +844,15 @@ This matters for agent work because:
 - the agent can use the CLI without repeating flags on every command
 
 Do not commit real secrets, API keys, or environment files into the repository.
+
+To select a file for one command, use `--environment <name>`. For example, after configuring `~/.apiease/.env.staging` and synchronizing the project with the intended store:
+
+```bash
+apiease design-context --environment staging
+apiease validate --environment staging --json
+```
+
+Repeat the option on each API command that should use that file, including an authorized `apiease apply --environment staging`. It does not read or change `~/.apiease/environment` or save the selection in project metadata. Explicit connection flags take precedence over process variables, which take precedence over the selected file. The file must still exist and be readable; the CLI does not fall back to another environment if it cannot load it. See [apiease-cli](https://docs.apiease.com/docs/developers/apiease-cli) for the complete configuration rules.
 
 ## Use the local project workflow
 
@@ -1367,7 +1384,7 @@ apiease create request \
   --api-key your-apiease-api-key
 ```
 
-If any of those values are omitted, the CLI reads your active APIEase environment from `~/.apiease`.
+For each omitted value, the CLI checks the corresponding process environment variable, then the selected env file in `~/.apiease`.
 
 Create the home directory:
 
@@ -1375,7 +1392,7 @@ Create the home directory:
 mkdir -p ~/.apiease
 ```
 
-Declare the active environment in `~/.apiease/environment`. Common values are:
+For commands without `--environment`, declare the default environment in `~/.apiease/environment`. Common values are:
 
 - `local`
 - `staging`
@@ -1390,17 +1407,45 @@ printf 'local\n' > ~/.apiease/environment
 printf 'APIEASE_API_KEY=your-local-api-key\nAPIEASE_BASE_URL=https://app-admin.apiease.com\nAPIEASE_SHOP_DOMAIN=yourstore.myshopify.com\n' > ~/.apiease/.env.local
 ```
 
-Configuration precedence is:
+### Select an environment for one command
 
-1. explicit command flags
-2. the selected `~/.apiease/.env.<environment>` file
+Use `--environment <name>` to read `~/.apiease/.env.<name>` for that invocation:
 
-Important details:
+```bash
+apiease read request --request-handle my-request --environment staging
+apiease validate --environment staging --json
+apiease init my-project --from-existing-resources --environment production
+```
 
-- if you provide all three explicit values, the CLI skips home configuration resolution
-- if you provide only some values, the CLI merges them with the active home environment
-- `APIEASE_API_KEY` is always required
-- `APIEASE_BASE_URL` and `APIEASE_SHOP_DOMAIN` must resolve either from flags or from the active env file
+Create the matching env file before using it. For example:
+
+```bash
+printf 'APIEASE_API_KEY=your-staging-api-key\nAPIEASE_BASE_URL=https://app-admin.apiease.com\nAPIEASE_SHOP_DOMAIN=your-staging-store.myshopify.com\n' > ~/.apiease/.env.staging
+```
+
+With `--environment staging`, the CLI reads `.env.staging` directly. It neither reads nor changes `~/.apiease/environment`, and that declaration file need not exist. The flag does not save an environment selection or change project metadata or template upgrade behavior. Supply it again on each command that should use that file.
+
+The name must start with a letter or digit and contain only letters, digits, dots, underscores, or hyphens, such as `staging` or `qa-us_2.1`. Empty names and paths are invalid.
+
+The selected file must exist and be readable even when flags or process variables provide all three connection values. An invalid name, missing file, or unreadable file fails the command without falling back to the default environment:
+
+| Problem | Error code |
+| --- | --- |
+| Invalid explicit environment name | `APIEASE_HOME_ENVIRONMENT_INVALID` |
+| Selected env file does not exist | `APIEASE_HOME_ENV_FILE_NOT_FOUND` |
+| Selected env file cannot be read | `APIEASE_HOME_ENV_FILE_READ_FAILED` |
+
+### Configuration precedence
+
+Each setting uses the first non-empty value in this order:
+
+1. Explicit command flags: `--api-key`, `--base-url`, and `--shop-domain`.
+2. Corresponding process variables: `APIEASE_API_KEY`, `APIEASE_BASE_URL`, and `APIEASE_SHOP_DOMAIN`.
+3. The same variables in `~/.apiease/.env.<name>`, selected by `--environment <name>` or, when omitted, by `~/.apiease/environment`.
+
+`--environment` selects the fallback file; it does not override process variables. For example, an exported `APIEASE_SHOP_DOMAIN` takes precedence over the shop domain in `.env.staging` even with `--environment staging`.
+
+Without `--environment`, complete configuration from flags and process variables bypasses home configuration. Otherwise, the CLI fills missing settings from the file selected by `~/.apiease/environment`. All three connection values must resolve for API calls.
 
 ## Command shape
 
@@ -1432,6 +1477,15 @@ Legacy bare command shapes such as `apiease read --request-handle product-detail
 ```bash
 apiease read request --request-handle product-details-proxy
 ```
+
+Place `--environment <name>` after the command, alongside its other options. Use the full option name; there is no `--env` alias.
+
+| Command | Environment selection |
+| --- | --- |
+| `create`, `read`, `update`, `delete` | Supports `--environment` for all four resource types |
+| `pull`, `design-context`, `validate`, `apply` | Supports `--environment` for API connection settings |
+| `init --from-existing-resources` | Supports `--environment` when initializing from saved resources |
+| Template-only `init`, `upgrade`, local `rename` | Does not use API connection settings |
 
 ## Initialize a project
 
@@ -1820,6 +1874,14 @@ The template is designed for a repository-first workflow:
 5. use [apiease-cli](https://docs.apiease.com/docs/developers/apiease-cli) to create or update, read, or delete the saved resources in APIEase
 6. use the [APIEase Public API](https://docs.apiease.com/docs/developers/apiease-public-api) directly only when you need a lower-level integration than the CLI
 7. run `apiease upgrade` later to adopt safe template updates without overwriting project-owned work
+
+To initialize from an existing store using a particular authentication file:
+
+```bash
+apiease init my-project --from-existing-resources --environment staging
+```
+
+This reads `~/.apiease/.env.staging` for that invocation. It does not save an environment selection or change template upgrade behavior. Pass `--environment staging` again on subsequent API commands that should use that file. The file must exist and be readable; explicit connection flags and process variables take precedence over its values. Template-only `init` and `upgrade` do not use these API connection settings. See [apiease-cli](https://docs.apiease.com/docs/developers/apiease-cli) for configuration details.
 
 The template does not replace the core APIEase documentation. It gives you a repository structure that makes those concepts easier to manage as code. For request behavior and request contracts, use the existing docs:
 
@@ -4322,12 +4384,28 @@ CONTENT
 
 This setup starts in APIEase and triggers a Shopify Flow workflow. To start in Shopify Flow and run a saved APIEase request instead, follow [Run a saved request from Shopify Flow](https://docs.apiease.com/docs/requests/shopify-flow-integration/run-saved-request-from-flow).
 
+## Connect a webhook with Apex and Sidekick
+
+Ask Apex, for example: **I want to trigger a new Shopify Flow workflow from the locations/update webhook topic.** You do not need to choose additional business actions to prepare the connection.
+
+1. Review and approve Apex's proposed APIEase Flow request. It uses the webhook topic and the System parameter `IMMEDIATE_FLOW_RESPONSE` set to `"true"` so the webhook caller does not wait for Flow to finish.
+2. Open the saved request from Apex's completion link. Check webhook readiness separately from the saved-request status. If the subscription is unregistered, access is denied, or setup fails, check the permissions required by your selected topic in **Settings > Permissions**, then choose **Retry webhook setup**. Declaring an optional permission does not grant access; Shopify authorizes subscription creation. Retrying uses the same saved request.
+3. Choose **Copy Sidekick instructions**, then **Open Shopify Flow**. Open Sidekick in Flow and paste the instructions into an ordinary conversation. If copying fails, expand **Instructions and manual setup** and copy the text manually.
+4. Review the generated **inactive** workflow. Confirm the APIEase trigger, the exact saved request ID condition, all actions on **True**, and an empty **False** branch. The final APIEase action must pass through the trigger's original `flowParameters`, including its `executionId`.
+5. Activate the workflow only after review. An APIEase save, a successful copy, or opening Flow does not confirm that a Shopify workflow exists or is active. Events received before activation are not guaranteed to replay.
+
+The prepared instructions contain the saved request's actual internal ID, not its handle. The completion action is required even with immediate response enabled. The webhook data is carried as JSON text; it is not exposed as a typed native Shopify resource.
+
+If you close Sidekick or workflow creation fails, return to the saved APIEase request to copy the same instructions again. You can ask Apex to resume the same setup, or explicitly ask for another distinct setup when you want a separate request.
+
+## Configure the workflow manually
+
 1. Create and save a **Flow** request in APIEase. Add any Flow parameters your workflow needs.
 2. In Shopify Flow, create a workflow using the **APIEase Flow Trigger**.
 3. Add a **Condition** matching the trigger's `requestId` to the saved Flow request's ID. This trigger field contains the request ID, not its handle. You can find the ID in the request's edit-page URL.
-4. Add your workflow steps. The trigger's `flowParameters` is JSON text containing the inputs and an `executionId` generated by APIEase.
+4. Connect all workflow steps to the condition's **True** branch and leave **False** empty. The trigger's `flowParameters` is JSON text containing the inputs and an `executionId` generated by APIEase.
 5. To return a result to the waiting APIEase request, add the **APIEase Flow Action**. Its required **Flow Parameters** field must contain JSON preserving that `executionId`. You can pass through the trigger's `flowParameters` variable, or parse it in **Run code**, add result fields, and serialize it again. Do not replace it with an empty object or invent an execution ID.
-6. Turn on the workflow. Run the saved Flow request from APIEase, from one of its configured triggers, or by chaining to its handle as **Next Request** from another request.
+6. Keep the workflow inactive until you have reviewed it, then turn it on. Run the saved Flow request from APIEase, from one of its configured triggers, or by chaining to its handle as **Next Request** from another request.
 
 For example, a **Run code** step that receives the trigger's `flowParameters` can return a JSON string for the action:
 
@@ -4341,7 +4419,7 @@ export default function main(input) {
 
 Select that step's `message` output as the action's **Flow Parameters** value. Configure the Run code input to include the trigger's `flowParameters`.
 
-APIEase normally waits for a callback containing the matching `executionId`, subject to its Flow response wait limit (25 seconds by default). Without that callback it can time out; completion of an unrelated action does not resolve the request. An immediate-response configuration returns before workflow completion.
+APIEase normally waits for a callback containing the matching `executionId`, subject to its Flow response wait limit (25 seconds by default). Without that callback it can time out; completion of an unrelated action does not resolve the request. An immediate-response configuration returns before workflow completion and still requires the completion callback.
 
 To also run a subsequent saved APIEase request, add its handle as `requestId` inside the returned JSON while preserving `executionId`. APIEase resolves the originating execution first, then invokes that saved request. The trigger's top-level `requestId` identifies the originating Flow request; a `requestId` inside the action JSON selects a request to run.
 
