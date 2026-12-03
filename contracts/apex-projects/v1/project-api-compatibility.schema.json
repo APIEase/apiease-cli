@@ -3569,6 +3569,22 @@
             "$ref": "#/$defs/appliedResource"
           }
         },
+        "postCommitFailures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "effectIndex"],
+            "properties": {
+              "code": {
+                "const": "PROJECT_POST_COMMIT_EFFECT_FAILED"
+              },
+              "effectIndex": {
+                "$ref": "#/$defs/nonnegativeInteger"
+              }
+            }
+          }
+        },
         "requiredSecureValues": {
           "$ref": "#/$defs/requiredSecureValues"
         },

@@ -270,6 +270,8 @@ The server stores the exact immutable Project Change Artifact and creates a pend
 
 After a committed or replayed receipt, the CLI updates ignored local state and archives receipt-proven deletion intent. It does not wait for asynchronous Git projection. Even after successful server validation and atomic persistence, a person must verify affected live resources through the established APIEase execution paths.
 
+If a follow-up action fails after the commit, apply still exits successfully and prints a warning with the action index on stderr. JSON output includes reported warnings in `result.receipt.postCommitFailures`.
+
 The CLI never resolves baseline, resource-version, already-exists, or idempotency conflicts automatically. On conflict, preserve the intended source and deletion files, run a verified `apiease pull`, reconcile deliberately, and run `apiease apply` again. A new invocation is a new logical apply; only an ambiguous retry of the same logical request reuses its operation key.
 
 ### Rename a Bound Resource

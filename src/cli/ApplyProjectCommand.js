@@ -119,7 +119,11 @@ class ApplyProjectCommand {
 
   renderApplyResult(applyResult, json) {
     const commandResult = this.buildApplyCommandResult(applyResult);
-    return this.renderResult(commandResult, json, applyResult.guidance);
+    const guidance = [...(applyResult.guidance ?? [])];
+    for (const { code, effectIndex } of applyResult.receipt?.postCommitFailures ?? []) {
+      guidance.push(`Warning: Apply committed, but follow-up action at index ${effectIndex} failed (${code}).`);
+    }
+    return this.renderResult(commandResult, json, guidance);
   }
 
   buildApplyCommandResult(applyResult) {

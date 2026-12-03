@@ -147,6 +147,34 @@ describe('ApplyProjectCommand', () => {
       ].join('\n'));
     });
 
+    for (const json of [false, true]) {
+      it(`should report each failed post-commit action while preserving ${json ? 'JSON' : 'human-readable'} success`, async () => {
+        const { ApplyProjectCommand } = await import(applyProjectCommandModuleUrl);
+        const applyResult = buildApplySuccess();
+        const failures = [0, 2].map(effectIndex => ({ code: 'PROJECT_POST_COMMIT_EFFECT_FAILED', effectIndex }));
+        applyResult.receipt.postCommitFailures = failures;
+        const stdoutChunks = [];
+        const stderrChunks = [];
+        const command = buildApplyProjectCommand({ ApplyProjectCommand, applyResult, stdoutChunks, stderrChunks, calls: [] });
+
+        const exitCode = await command.run(json ? ['apply', '--json'] : ['apply']);
+
+        assert.equal(exitCode, 0);
+        if (json) {
+          const envelope = JSON.parse(stdoutChunks.join(''));
+          assert.equal(envelope.state, 'success');
+          assert.deepEqual(envelope.result.receipt.postCommitFailures, failures);
+        } else {
+          assert.equal(stdoutChunks.join(''), 'apply: success (PROJECT_APPLIED)\n');
+        }
+        const warnings = stderrChunks.join('').split('\n').filter(line => line.startsWith('Warning:'));
+        assert.deepEqual(warnings, [
+          'Warning: Apply committed, but follow-up action at index 0 failed (PROJECT_POST_COMMIT_EFFECT_FAILED).',
+          'Warning: Apply committed, but follow-up action at index 2 failed (PROJECT_POST_COMMIT_EFFECT_FAILED).',
+        ]);
+      });
+    }
+
     it('should return accepted proposal metadata for personal deferred approval', async () => {
       // Arrange
       const { ApplyProjectCommand } = await import(applyProjectCommandModuleUrl);
