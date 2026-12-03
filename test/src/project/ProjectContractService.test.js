@@ -238,6 +238,30 @@ describe('ProjectContractService', () => {
       assert.equal(validationResults.every(validationResult => validationResult.ok), true);
     });
 
+    const postCommitFailure = { code: 'PROJECT_POST_COMMIT_EFFECT_FAILED', effectIndex: 0 };
+    const applyReceiptCases = [
+      ['an empty post-commit failure list', { postCommitFailures: [] }, true],
+      ['a post-commit failure with its index', { postCommitFailures: [postCommitFailure] }, true],
+      ['a non-array failure list', { postCommitFailures: null }, false],
+      ['an unknown failure code', { postCommitFailures: [{ ...postCommitFailure, code: 'UNKNOWN' }] }, false],
+      ['a missing effect index', { postCommitFailures: [{ code: postCommitFailure.code }] }, false],
+      ['a negative effect index', { postCommitFailures: [{ ...postCommitFailure, effectIndex: -1 }] }, false],
+      ['a fractional effect index', { postCommitFailures: [{ ...postCommitFailure, effectIndex: 0.5 }] }, false],
+      ['an extra failure field', { postCommitFailures: [{ ...postCommitFailure, message: 'extra' }] }, false],
+      ['an extra receipt field', { postCommitFailures: [], unknown: true }, false],
+    ];
+    for (const [label, receiptFields, valid] of applyReceiptCases) {
+      it(`should ${valid ? 'accept' : 'reject'} ${label} in a committed receipt`, async () => {
+        const { ProjectContractService } = await import(projectContractServiceModuleUrl);
+        const response = await readWorkflowResponse('apply');
+        Object.assign(response.result, receiptFields);
+
+        const result = new ProjectContractService().validateProjectApiResponse('/api/v1/projects/apply', response);
+
+        assert.equal(result.ok, valid);
+      });
+    }
+
     it('should reject a valid response envelope when its outcome belongs to another endpoint', async () => {
       // Arrange
       const { ProjectContractService } = await import(projectContractServiceModuleUrl);
