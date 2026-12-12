@@ -2381,7 +2381,7 @@ HTTP Requests
 CONTENT
 # HTTP Requests
 
-HTTP API requests are highly configurable with many options.  HTTP requests allow you to securely call any external API directly from your Shopify store or through other trigger methods such as webhooks, storefront app proxy, or a recurring schedule.
+HTTP requests call external APIs from your Shopify store or through triggers such as webhooks, a storefront app proxy, or a recurring schedule. See [HTTP Parameters](https://docs.apiease.com/docs/general/apiease-details/system/system-parameters/http-parameters) for supported authentication and HTTPS certificate behavior.
 
 ![HTTP request editor](https://cdn.shopify.com/s/files/1/0733/1820/3680/files/add-http-api-requests.png?v=1744748372)
 
@@ -5067,7 +5067,7 @@ Functions run inside the parent Liquid request execution. They are not standalon
 
 ## Open the Functions page
 
-In the APIEase admin, select **Functions** from the main navigation.
+In the APIEase admin, open **Resources**, then select **Functions**.
 
 ## What you can do
 
@@ -5089,7 +5089,7 @@ The Functions page shows a table with five columns:
 
 Additional list behavior:
 
-- Use the **Add function** button to create a new function.
+- Use the **Add Function** button to create a new function.
 - If a delete is in progress, the row is dimmed and marked **Will be deleted**.
 - If no functions exist yet, the page shows `No functions yet.`
 
@@ -5113,11 +5113,11 @@ The editor supports the same save bar behavior used elsewhere in APIEase:
 
 ## Function parameters
 
-Each parameter row includes:
-
-- **Name**: Required
-- **Description**: Optional
-- **Type**: Required metadata
+1. On the Functions page, select **Add Function** to create a function, or select a saved function's name to edit it.
+2. Beside **Parameters**, select **Add parameter**. A new row appears.
+3. Enter a unique parameter name and choose a type. You can also add a description.
+4. To add another parameter, select **Add parameter** again and fill in the new row.
+5. When you're finished, select **Save** in the save bar.
 
 Supported parameter types:
 
@@ -6635,7 +6635,17 @@ Mode values are trimmed and normalized to uppercase. Omitting the parameter or e
 
 `VERIFY_SSL_CERT` defaults to `true`, which verifies the destination's HTTPS certificate. Keep this enabled for normal use.
 
+An error such as `unable to verify the first certificate` concerns verification of the destination's server certificate chain. Ask the endpoint operator to check the server certificate and its intermediate certificates. This error alone does not indicate a client certificate requirement.
+
 Setting it to `false` disables certificate verification. This weakens HTTPS authentication and should only be used for a controlled endpoint whose certificate issue you understand. The current setting uses an exact text comparison: only `true` enables verification when the parameter is present. Use `true` or remove the parameter to restore verification.
+
+## Client certificate and HTTP header authentication
+
+Saved HTTP Requests do not support presenting a client certificate for mutual TLS (mTLS). The Request editor has no client certificate or private key field. Server certificate verification settings control trust in the destination and cannot configure client authentication.
+
+For an endpoint that supports authentication through an HTTP header, add the provider-documented Header parameter. Headers are sent after the TLS handshake and cannot supply a TLS client certificate. Keep private keys and other credentials out of chat.
+
+If the endpoint requires mTLS, check whether the provider offers an authentication option that works without mTLS. If mTLS is mandatory, use an operator-managed client or connector outside APIEase that supports it and stores the credentials securely.
 
 To change the status or message APIEase returns after a completed HTTP response, see [Response Overrides](https://docs.apiease.com/docs/general/apiease-details/system/system-parameters/response-overrides).
 
@@ -7138,7 +7148,7 @@ CONTENT
 
 APIEase makes API calls from a fixed IP address. This is useful if the external system you are calling requires IP whitelisting for security purposes.
 
-The IP address used by APIEase for all outgoing requests is **34.117.76.19**.
+The IP address used by APIEase for all outgoing requests is **34.45.199.142**.
 
 This address is static and does not change.
 
