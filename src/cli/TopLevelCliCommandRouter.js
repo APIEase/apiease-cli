@@ -14,6 +14,12 @@ const UPDATE_COMMAND_NAME = 'update';
 const VALIDATE_COMMAND_NAME = 'validate';
 const VERSION_FLAG = '--version';
 const HELP_FLAG = '--help';
+const PROFILE_COMMANDS = new Set([
+  APPLY_COMMAND_NAME, CONFIG_COMMAND_NAME, CREATE_COMMAND_NAME, DELETE_COMMAND_NAME, DESIGN_CONTEXT_COMMAND_NAME,
+  INIT_COMMAND_NAME, PULL_COMMAND_NAME, READ_COMMAND_NAME, UPDATE_COMMAND_NAME, VALIDATE_COMMAND_NAME,
+]);
+const PROFILE_SELECTOR = '--environment';
+const PROFILE_OPTIONS = new Set([PROFILE_SELECTOR, '--api-key', '--base-url', '--shop-domain']);
 
 class TopLevelCliCommandRouter {
   constructor({
@@ -49,6 +55,11 @@ class TopLevelCliCommandRouter {
 
     if (commandName === HELP_FLAG) {
       return { ok: true, help: true };
+    }
+
+    const profileOptionError = findProfileOptionError(commandArguments);
+    if (profileOptionError) {
+      return this.buildFailureResult(profileOptionError);
     }
 
     if (commandName === CONFIG_COMMAND_NAME) {
@@ -189,6 +200,29 @@ class TopLevelCliCommandRouter {
       message,
     };
   }
+}
+
+function findProfileOptionError([commandName, ...args]) {
+  if (!PROFILE_COMMANDS.has(commandName)) return null;
+
+  const optionNames = args.map(argument => argument.split('=', 1)[0]);
+  if (!optionNames.includes(PROFILE_SELECTOR)) return null;
+
+  const seenOptions = new Set();
+  for (const [index, option] of optionNames.entries()) {
+    if (!PROFILE_OPTIONS.has(option)) continue;
+    if (seenOptions.has(option)) return `Specify ${option} only once when selecting a named profile.`;
+    seenOptions.add(option);
+
+    const argument = args[index];
+    const hasInlineValue = argument !== option;
+    if (hasInlineValue && commandName !== CONFIG_COMMAND_NAME) {
+      return `Pass the value for ${option} as a separate argument when selecting a named profile.`;
+    }
+    const value = hasInlineValue ? argument.slice(option.length + 1) : args[index + 1];
+    if (!value || value.startsWith('--')) return `Missing value for ${option}.`;
+  }
+  return null;
 }
 
 export { TopLevelCliCommandRouter };

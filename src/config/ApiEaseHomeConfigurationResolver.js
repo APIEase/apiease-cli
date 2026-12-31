@@ -6,6 +6,7 @@ const APIEASE_DIRECTORY_NAME = '.apiease';
 const APIEASE_API_KEY_NAME = 'APIEASE_API_KEY';
 const APIEASE_BASE_URL_NAME = 'APIEASE_BASE_URL';
 const APIEASE_SHOP_DOMAIN_NAME = 'APIEASE_SHOP_DOMAIN';
+const CONNECTION_KEYS = new Set([APIEASE_API_KEY_NAME, APIEASE_BASE_URL_NAME, APIEASE_SHOP_DOMAIN_NAME]);
 
 class ApiEaseHomeConfigurationResolver {
   constructor({
@@ -44,7 +45,9 @@ class ApiEaseHomeConfigurationResolver {
     }
 
     const environmentVariablesFilePath = this.buildEnvironmentVariablesFilePath(environmentResult.environment);
-    const environmentVariablesResult = await this.readEnvironmentVariablesFile(environmentVariablesFilePath);
+    const environmentVariablesResult = await this.readEnvironmentVariablesFile(environmentVariablesFilePath, {
+      rejectDuplicateConnectionKeys: environment !== undefined,
+    });
     if (!environmentVariablesResult.ok) {
       return environmentVariablesResult;
     }
@@ -109,7 +112,7 @@ class ApiEaseHomeConfigurationResolver {
     };
   }
 
-  async readEnvironmentVariablesFile(environmentVariablesFilePath) {
+  async readEnvironmentVariablesFile(environmentVariablesFilePath, { rejectDuplicateConnectionKeys } = {}) {
     const fileContentResult = await this.readFileContent({
       filePath: environmentVariablesFilePath,
       notFoundErrorCode: 'APIEASE_HOME_ENV_FILE_NOT_FOUND',
@@ -120,10 +123,7 @@ class ApiEaseHomeConfigurationResolver {
       return fileContentResult;
     }
 
-    return {
-      ok: true,
-      environmentVariables: this.parseEnvironmentVariables(fileContentResult.fileContent),
-    };
+    return this.parseEnvironmentVariables(fileContentResult.fileContent, { rejectDuplicateConnectionKeys });
   }
 
   async readFileContent({ filePath, notFoundErrorCode, readFailedErrorCode, fileDescription }) {
@@ -150,16 +150,24 @@ class ApiEaseHomeConfigurationResolver {
     }
   }
 
-  parseEnvironmentVariables(fileContent) {
-    return fileContent.split(/\r?\n/u).reduce((environmentVariables, line) => {
+  parseEnvironmentVariables(fileContent, { rejectDuplicateConnectionKeys } = {}) {
+    const environmentVariables = {};
+    for (const line of fileContent.split(/\r?\n/u)) {
       const environmentVariable = this.parseEnvironmentVariable(line);
-      if (!environmentVariable) {
-        return environmentVariables;
-      }
+      if (!environmentVariable) continue;
 
-      environmentVariables[environmentVariable.name] = environmentVariable.value;
-      return environmentVariables;
-    }, {});
+      const { name, value } = environmentVariable;
+      if (rejectDuplicateConnectionKeys && CONNECTION_KEYS.has(name) && Object.hasOwn(environmentVariables, name)) {
+        return {
+          ok: false,
+          errorCode: 'APIEASE_HOME_ENV_FILE_DUPLICATE_CONNECTION_KEY',
+          message: 'The selected APIEase profile must define each connection variable only once.',
+          fieldErrors: [{ path: name, code: 'DUPLICATE' }],
+        };
+      }
+      environmentVariables[name] = value;
+    }
+    return { ok: true, environmentVariables };
   }
 
   parseEnvironmentVariable(line) {

@@ -403,7 +403,7 @@ apiease init my-project --from-existing-resources --environment production
 
 `--environment staging` reads `~/.apiease/.env.staging` directly; the `~/.apiease/environment` declaration is not required or read. The flag is supported by `create`, `read`, `update`, `delete`, `pull`, `design-context`, `validate`, `apply`, and `init --from-existing-resources`. Place it after the command, alongside the other configuration flags. Regular template-only `init`, `upgrade`, and local `rename` do not use API connection settings.
 
-An explicit environment name must start with a letter or digit and contain only letters, digits, dots, underscores, or hyphens (for example, `qa-us_2.1`). The selected file must contain all three non-empty values. Any supplied connection flag or process variable must exactly match the corresponding value in that file. A missing value or conflict stops the command before transport or local changes. An empty process override counts as a conflict.
+An explicit environment name must start with a letter or digit and contain only letters, digits, dots, underscores, or hyphens (for example, `qa-us_2.1`). The selected file must contain all three non-empty values. Any supplied connection flag or process variable must exactly match the corresponding value in that file. A missing value or conflict stops the command before transport or local changes. An empty process override counts as a conflict. Use one selector, supply each connection flag at most once with a value, and define each connection variable only once in the selected file.
 
 To check the local selection with inherited overrides cleared for one invocation, run:
 

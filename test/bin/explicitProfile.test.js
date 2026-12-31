@@ -40,15 +40,15 @@ function installFixture(appendFileSync, trace, selectedKey) {
   };
 }
 
-function invoke(args, { inherited = {}, profile = selected, requestSource } = {}) {
+function invoke(args, { inherited = {}, profile = selected, profilePrefix = '', requestSource } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'apiease-profile-'));
   try {
     const profileDirectory = join(home, '.apiease');
     const trace = join(home, 'trace');
     const source = join(home, 'request.json');
     mkdirSync(profileDirectory);
-    writeFileSync(join(profileDirectory, '.env.selected'), Object.entries(profile)
-      .map(([name, value]) => `${name}=${value}\n`).join(''), { mode: 0o600 });
+    const profileContents = Object.entries(profile).map(([name, value]) => `${name}=${value}\n`).join('');
+    writeFileSync(join(profileDirectory, '.env.selected'), profilePrefix + profileContents, { mode: 0o600 });
     writeFileSync(join(profileDirectory, 'environment'), 'selected\n');
     writeFileSync(trace, '');
     if (requestSource !== undefined) writeFileSync(source, requestSource);
@@ -183,5 +183,85 @@ describe('explicit profile CLI commands', () => {
     });
     assert.equal(exitCode, 1);
     assert.equal(checks, 0);
+  });
+});
+
+describe('named profile input ambiguity at the CLI entrypoint', () => {
+  const source = '{"name":"Sample request","type":"http","method":"GET","address":"https://provider.invalid"}\n';
+  const createArguments = ['create', 'request', '--file', 'request.json', '--auto-update-source-identifier', '--json'];
+  const selectedProfileArguments = ['--environment', 'selected'];
+
+  function assertNoSideEffects(result) {
+    assert.deepEqual(result.calls, [], 'ambiguous input must stop before transport');
+    if (result.source !== undefined) assert.equal(result.source, source);
+    assert.equal(result.status, 1);
+  }
+
+  it('rejects repeated selectors before a create command can use the second profile', () => {
+    assertNoSideEffects(invoke([
+      ...createArguments, '--environment', 'missing', ...selectedProfileArguments,
+    ], { requestSource: source }));
+  });
+
+  it('rejects repeated selectors in local config, including an inline selector', () => {
+    assertNoSideEffects(invoke(['config', '--environment=missing', ...selectedProfileArguments]));
+  });
+
+  it('rejects a valueless selector without falling back to the active profile', () => {
+    assertNoSideEffects(invoke([...createArguments, '--environment'], { requestSource: source }));
+  });
+
+  for (const [flag, key] of Object.entries({
+    '--api-key': 'APIEASE_API_KEY',
+    '--base-url': 'APIEASE_BASE_URL',
+    '--shop-domain': 'APIEASE_SHOP_DOMAIN',
+  })) {
+    it(`rejects repeated ${flag} before a create can use the last value`, () => {
+      assertNoSideEffects(invoke([
+        ...createArguments, ...selectedProfileArguments, flag, other[key], flag, selected[key],
+      ], { requestSource: source }));
+    });
+
+    it(`rejects a trailing valueless ${flag} before create`, () => {
+      assertNoSideEffects(invoke([
+        ...createArguments, ...selectedProfileArguments, flag,
+      ], { requestSource: source }));
+    });
+
+    it(`rejects duplicate ${key} assignments in the selected file before create`, () => {
+      const result = invoke([...createArguments, ...selectedProfileArguments], {
+        requestSource: source, profilePrefix: `export ${key} = ${other[key]}\n`,
+      });
+      assertNoSideEffects(result);
+      assert.equal(JSON.parse(result.stdout).fieldErrors[0].path, key);
+    });
+  }
+
+  it('rejects an option token in place of a connection flag value', () => {
+    assertNoSideEffects(invoke([
+      ...createArguments, '--api-key', ...selectedProfileArguments,
+    ], { requestSource: source }));
+  });
+
+  it('rejects duplicate key assignments in local config without printing their values', () => {
+    const result = invoke(['config', ...selectedProfileArguments], {
+      profilePrefix: `APIEASE_API_KEY=${other.APIEASE_API_KEY}\n`,
+    });
+    assertNoSideEffects(result);
+    const output = JSON.parse(result.stdout);
+    assert.equal(output.ok, false);
+    assert.equal(output.fieldErrors[0].path, 'APIEASE_API_KEY');
+    assert.equal(Object.hasOwn(output, 'endpointOrigin'), false);
+  });
+
+  it('continues to use the last assignment and flag for legacy commands without a selector', () => {
+    const result = invoke([
+      ...requestArguments, '--api-key', other.APIEASE_API_KEY, '--api-key', selected.APIEASE_API_KEY, '--json',
+    ], { profilePrefix: `APIEASE_BASE_URL=${other.APIEASE_BASE_URL}\n` });
+    assert.equal(result.status, 0);
+    assert.deepEqual(result.calls, [{
+      method: 'GET', url: `https://selected.invalid${itemPath}`,
+      shop: selected.APIEASE_SHOP_DOMAIN, selectedKey: true,
+    }]);
   });
 });
