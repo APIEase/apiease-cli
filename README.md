@@ -364,8 +364,6 @@ Checks never install updates. Use `upgrade --check` for a full file comparison.
 
 ## Configure Authentication
 
-When `--api-key`, `--base-url`, or `--shop-domain` are omitted, `apiease` first checks the corresponding process environment variable. For any value still missing, it loads the APIEase environment selected by `--environment <name>`, or by `~/.apiease/environment` when the flag is omitted, and resolves the value from the matching env file.
-
 Create the APIEase home directory:
 
 ```bash
@@ -405,17 +403,26 @@ apiease init my-project --from-existing-resources --environment production
 
 `--environment staging` reads `~/.apiease/.env.staging` directly; the `~/.apiease/environment` declaration is not required or read. The flag is supported by `create`, `read`, `update`, `delete`, `pull`, `design-context`, `validate`, `apply`, and `init --from-existing-resources`. Place it after the command, alongside the other configuration flags. Regular template-only `init`, `upgrade`, and local `rename` do not use API connection settings.
 
-An explicit environment name must start with a letter or digit and contain only letters, digits, dots, underscores, or hyphens (for example, `qa-us_2.1`). Blank names and paths are rejected. The selected file must exist and be readable, even when flags or process variables supply all three values. A missing or unreadable selected file causes a configuration error; the CLI never falls back to another environment.
+An explicit environment name must start with a letter or digit and contain only letters, digits, dots, underscores, or hyphens (for example, `qa-us_2.1`). The selected file must contain all three non-empty values. Any supplied connection flag or process variable must exactly match the corresponding value in that file. A missing value or conflict stops the command before transport or local changes. An empty process override counts as a conflict.
 
-Configuration precedence is:
+To check the local selection with inherited overrides cleared for one invocation, run:
+
+```bash
+env -u APIEASE_BASE_URL -u APIEASE_SHOP_DOMAIN -u APIEASE_API_KEY \
+  apiease config --environment staging
+```
+
+This command prints JSON containing the profile name, endpoint origin, and shop domain. It reads local configuration without contacting APIEase. The endpoint origin excludes URL credentials, paths, query strings, and fragments.
+
+Without `--environment`, resolve each value in this order.
 
 1. Command flags: `--api-key`, `--base-url`, and `--shop-domain`
 2. Process environment: `APIEASE_API_KEY`, `APIEASE_BASE_URL`, and `APIEASE_SHOP_DOMAIN`
-3. The same variables in `~/.apiease/.env.<environment>` selected by `--environment <name>`, or by `~/.apiease/environment` when the flag is omitted
+3. The same variables in the env file named by `~/.apiease/environment`
 
-Each value is resolved independently at the first non-empty source. Project API requests require all three values, and both `x-apiease-api-key` and `x-shop-myshopify-domain` are sent for authentication. API keys are never included in JSON output or diagnostics.
+Without an explicit profile, each value comes from the first non-empty source. Project API requests require all three values. The CLI sends `x-apiease-api-key` and `x-shop-myshopify-domain` for authentication and omits credential values from local configuration output and diagnostics.
 
-If home configuration is needed and is missing, invalid, or unreadable, the CLI fails fast with a structured error. The most common fixes are:
+If home configuration is missing, invalid, or unreadable, the CLI returns a structured error. For the default configuration, check these settings.
 
 - Create `~/.apiease/environment` if it does not exist.
 - Set `~/.apiease/environment` to the non-blank environment name that matches the env file you want to load.

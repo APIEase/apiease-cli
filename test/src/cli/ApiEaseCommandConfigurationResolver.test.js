@@ -11,11 +11,11 @@ const apiEaseCommandConfigurationResolverModuleUrl = pathToFileURL(
 
 describe('ApiEaseCommandConfigurationResolver', () => {
   describe('resolveConfiguration', () => {
-    it('should select the explicit environment while preserving flag and process precedence', async () => {
+    it('should select the explicit environment when flags and process values match', async () => {
       // Arrange
       const { ApiEaseCommandConfigurationResolver } = await import(apiEaseCommandConfigurationResolverModuleUrl);
       const resolver = new ApiEaseCommandConfigurationResolver({
-        processEnvironment: { APIEASE_BASE_URL: 'https://process.example.com' },
+        processEnvironment: { APIEASE_BASE_URL: 'https://staging.example.com' },
         apiEaseHomeConfigurationResolver: {
           async resolveEnvironmentVariables(options) {
             assert.deepEqual(options, { environment: 'staging' });
@@ -31,14 +31,14 @@ describe('ApiEaseCommandConfigurationResolver', () => {
       // Act
       const result = await resolver.resolveConfiguration({
         explicitEnvironment: 'staging',
-        explicitApiKey: 'flag-key',
+        explicitApiKey: 'staging-key',
       });
 
       // Assert
       assert.deepEqual(result, {
         ok: true,
-        apiKey: 'flag-key',
-        apiBaseUrl: 'https://process.example.com',
+        apiKey: 'staging-key',
+        apiBaseUrl: 'https://staging.example.com',
         shopDomain: 'staging.myshopify.com',
       });
     });

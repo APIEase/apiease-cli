@@ -7,6 +7,7 @@ import { CreateRequestCommand } from '../src/cli/CreateRequestCommand.js';
 import { DeleteRequestCommand } from '../src/cli/DeleteRequestCommand.js';
 import { DesignContextCommand } from '../src/cli/DesignContextCommand.js';
 import { InitProjectCommand } from '../src/cli/InitProjectCommand.js';
+import { ProfileConfigurationCommand } from '../src/cli/ProfileConfigurationCommand.js';
 import { PullProjectCommand } from '../src/cli/PullProjectCommand.js';
 import { ReadRequestCommand } from '../src/cli/ReadRequestCommand.js';
 import { ApplyProjectCommand } from '../src/cli/ApplyProjectCommand.js';
@@ -286,6 +287,7 @@ async function runCli({
     renameProjectResourceCommand,
     upgradeProjectCommand,
     versionCommand,
+    profileConfigurationCommand: new ProfileConfigurationCommand({ stdout, stderr }),
   });
   if (!commandResult.ok) {
     stderr.write(`${commandResult.message}\n${topLevelCliCommandRouter.buildUsageText()}\n`);
@@ -298,12 +300,16 @@ async function runCli({
   }
 
   try {
-    if (['pull', 'validate', 'apply', 'design-context'].includes(commandName)) {
-      const update = await projectTemplateUpdateService.checkForUpdate(process.cwd());
-      if (update.status === 'available') stderr.write('APIEase template updates are available. Run "apiease upgrade" to review and install them.\n');
-      if (update.status === 'unavailable') stderr.write('APIEase template update check is unavailable; continuing. Try "apiease upgrade --check" later.\n');
+    const checksTemplate = ['pull', 'validate', 'apply', 'design-context'].includes(commandName);
+    const usesNamedProfile = checksTemplate && commandArguments.includes('--environment');
+    if (checksTemplate && !usesNamedProfile) {
+      await reportTemplateUpdate({ projectTemplateUpdateService, stderr });
     }
-    return await commandResult.command.run(commandArguments);
+    const exitCode = await commandResult.command.run(commandArguments);
+    if (usesNamedProfile && exitCode === 0) {
+      await reportTemplateUpdate({ projectTemplateUpdateService, stderr });
+    }
+    return exitCode;
   } catch (error) {
     const failureResult = buildUnexpectedFailureResult(error);
     const output = buildFailureOutput({
@@ -313,6 +319,12 @@ async function runCli({
     writeFailureOutput({ stderr, output });
     return 1;
   }
+}
+
+async function reportTemplateUpdate({ projectTemplateUpdateService, stderr }) {
+  const update = await projectTemplateUpdateService.checkForUpdate(process.cwd());
+  if (update.status === 'available') stderr.write('APIEase template updates are available. Run "apiease upgrade" to review and install them.\n');
+  if (update.status === 'unavailable') stderr.write('APIEase template update check is unavailable; continuing. Try "apiease upgrade --check" later.\n');
 }
 
 function buildUnexpectedFailureResult(error) {

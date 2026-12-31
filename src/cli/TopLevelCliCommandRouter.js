@@ -1,6 +1,7 @@
 import { CrudResourceDefinitionCollection } from '../crud/CrudResourceDefinitionCollection.js';
 
 const CREATE_COMMAND_NAME = 'create';
+const CONFIG_COMMAND_NAME = 'config';
 const DELETE_COMMAND_NAME = 'delete';
 const APPLY_COMMAND_NAME = 'apply';
 const DESIGN_CONTEXT_COMMAND_NAME = 'design-context';
@@ -35,6 +36,7 @@ class TopLevelCliCommandRouter {
     renameProjectResourceCommand,
     upgradeProjectCommand,
     versionCommand,
+    profileConfigurationCommand,
   }) {
     const commandName = commandArguments[0];
     if (!commandName) {
@@ -47,6 +49,10 @@ class TopLevelCliCommandRouter {
 
     if (commandName === HELP_FLAG) {
       return { ok: true, help: true };
+    }
+
+    if (commandName === CONFIG_COMMAND_NAME) {
+      return this.buildSuccessResult(profileConfigurationCommand);
     }
 
     if (commandName === INIT_COMMAND_NAME) {
@@ -106,6 +112,7 @@ class TopLevelCliCommandRouter {
       `  read ${supportedResourceToken}     Read a resource by identifier.`,
       `  update ${supportedResourceToken}   Update a resource by identifier from a definition file.`,
       `  delete ${supportedResourceToken}   Delete a resource by identifier.`,
+      '  config --environment <name>       Show local profile configuration.',
       '  init [project-name] [--from-existing-resources]   Initialize a new APIEase project.',
       '  pull                              Pull verified Project API resources.',
       '  design-context [--resource-path <path>]   Report project status and check the synchronization baseline.',
