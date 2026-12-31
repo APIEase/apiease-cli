@@ -1,5 +1,5 @@
-import { parseArgs } from 'node:util';
 import { ApiEaseCommandConfigurationResolver } from './ApiEaseCommandConfigurationResolver.js';
+import { parseCommandOptions } from './CommandOptionParser.js';
 
 class ProfileConfigurationCommand {
   constructor({
@@ -42,15 +42,11 @@ class ProfileConfigurationCommand {
   }
 
   readEnvironment(commandArguments) {
-    try {
-      const { values } = parseArgs({
-        args: commandArguments.slice(1),
-        options: { environment: { type: 'string' }, json: { type: 'boolean' } },
-      });
-      return values.environment;
-    } catch {
-      return undefined;
-    }
+    const options = parseCommandOptions(commandArguments.slice(1), {
+      valueOptions: ['--environment'],
+      allowInlineValues: true,
+    });
+    return options.ok ? options.optionMap['--environment'] : undefined;
   }
 
   writeFailure({ errorCode, message, fieldErrors = [] }) {

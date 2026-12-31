@@ -57,7 +57,10 @@ for (const [operation, failureLabel, Command] of commands) {
 }
 
 function buildArguments(operation, resource) {
-  return [operation, resource.resourceName, resource.identifierOptionName, 'example', '--file', '/tmp/example.json'];
+  const args = [operation, resource.resourceName];
+  if (operation !== 'create') args.push(resource.identifierOptionName, 'example');
+  if (operation === 'create' || operation === 'update') args.push('--file', '/tmp/example.json');
+  return args;
 }
 
 function buildCommand(Command, result) {

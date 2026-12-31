@@ -432,7 +432,7 @@ If home configuration is missing, invalid, or unreadable, the CLI returns a stru
 
 ## Manage Resources
 
-CRUD commands require a resource name immediately after the verb. Supported resource names are `request`, `widget`, `variable`, and `function`.
+CRUD commands require a resource name immediately after the verb. Supported resource names are `request`, `widget`, `variable`, and `function`. Unknown options and missing option values stop the command before it contacts APIEase or changes local files.
 
 Human-readable CRUD failures display the API error code and message, plus available field errors, structured diagnostics, and resource or dependency context. Errors without details display only the information supplied. Local validation, configuration, and transport failures use the same readable output. CRUD `--json` output preserves the structured response, including nested API error details.
 

@@ -40,12 +40,14 @@ function installFixture(appendFileSync, trace, selectedKey) {
   };
 }
 
-function invoke(args, { inherited = {}, profile = selected, profilePrefix = '', requestSource } = {}) {
+function invoke(args, {
+  inherited = {}, profile = selected, profilePrefix = '', requestSource, requestSourcePath = 'request.json',
+} = {}) {
   const home = mkdtempSync(join(tmpdir(), 'apiease-profile-'));
   try {
     const profileDirectory = join(home, '.apiease');
     const trace = join(home, 'trace');
-    const source = join(home, 'request.json');
+    const source = join(home, requestSourcePath);
     mkdirSync(profileDirectory);
     const profileContents = Object.entries(profile).map(([name, value]) => `${name}=${value}\n`).join('');
     writeFileSync(join(profileDirectory, '.env.selected'), profilePrefix + profileContents, { mode: 0o600 });
@@ -205,6 +207,23 @@ describe('named profile input ambiguity at the CLI entrypoint', () => {
 
   it('rejects repeated selectors in local config, including an inline selector', () => {
     assertNoSideEffects(invoke(['config', '--environment=missing', ...selectedProfileArguments]));
+  });
+
+  it('rejects an unknown option before the selector without reading from the active profile', () => {
+    const result = invoke([
+      ...requestArguments, '--json', '--unknown-option', '--environment', 'missing',
+    ]);
+    assertNoSideEffects(result);
+  });
+
+  it('rejects a missing file value before the selector without rewriting a scratch source file', () => {
+    const result = invoke([
+      'create', 'request', '--auto-update-source-identifier', '--json', '--file', '--environment', 'missing',
+    ], { requestSource: source, requestSourcePath: '--environment' });
+    assert.deepEqual({ calls: result.calls.length, sourceUnchanged: result.source === source }, {
+      calls: 0, sourceUnchanged: true,
+    });
+    assert.equal(result.status, 1);
   });
 
   it('rejects a valueless selector without falling back to the active profile', () => {
