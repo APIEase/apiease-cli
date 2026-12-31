@@ -31,7 +31,7 @@ describe('ReadRequestCommand', () => {
       assert.equal(calls[0].explicitEnvironment, 'staging');
     });
 
-    it('should preserve a missing environment value for validation instead of using the default', async () => {
+    it('should reject a missing environment option value', async () => {
       // Arrange
       const { ReadRequestCommand } = await import(readRequestCommandModuleUrl);
       const command = new ReadRequestCommand();
@@ -40,7 +40,8 @@ describe('ReadRequestCommand', () => {
       const parsed = command.parseCommandArguments([...['read', 'request', '--request-handle', 'example'], '--environment']);
 
       // Assert
-      assert.equal(parsed.environment, '');
+      assert.equal(parsed.ok, false);
+      assert.equal(parsed.message, 'Invalid command option or missing option value.');
     });
 
     it('should report the selected environment failure without running the resource operation', async () => {
@@ -663,8 +664,6 @@ describe('ReadRequestCommand', () => {
       const exitCode = await readRequestCommand.run([
         'read',
         'widget',
-        '--request-id',
-        'request-1',
         '--base-url',
         'https://apiease.example.com',
         '--shop-domain',

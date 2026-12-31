@@ -5,6 +5,7 @@ import { ApiEaseHomeConfigurationResolver } from '../config/ApiEaseHomeConfigura
 import { CrudResourceDefinitionCollection } from '../crud/CrudResourceDefinitionCollection.js';
 import { ApiEaseCommandConfigurationResolver } from './ApiEaseCommandConfigurationResolver.js';
 import { RequestDefinitionFileLoader } from './RequestDefinitionFileLoader.js';
+import { parseCrudCommandOptions } from './CommandOptionParser.js';
 
 const JSON_FLAG = '--json';
 const CONFIGURATION_OPTION_NAMES = ['--base-url', '--shop-domain'];
@@ -76,7 +77,14 @@ class UpdateRequestCommand {
       return this.buildParseFailure(`Unsupported resource: ${resourceName}.`);
     }
 
-    const optionMap = this.buildOptionMap(commandArguments, 2);
+    const options = parseCrudCommandOptions(commandArguments.slice(2), {
+      valueOptions: ['--file', ...this.crudResourceDefinitionCollection.listIdentifierOptionNames(crudResourceDefinition)],
+    });
+    if (!options.ok) {
+      return this.buildParseFailure(options.message, crudResourceDefinition);
+    }
+
+    const { optionMap } = options;
     const missingRequiredOptionNames = [
       ...this.buildMissingRequiredIdentifierOptionNames({
         optionMap,
@@ -99,7 +107,7 @@ class UpdateRequestCommand {
       apiBaseUrl: optionMap['--base-url'],
       shopDomain: optionMap['--shop-domain'],
       apiKey: optionMap['--api-key'],
-      environment: Object.hasOwn(optionMap, '--environment') ? optionMap['--environment'] ?? '' : undefined,
+      environment: optionMap['--environment'],
       json: optionMap[JSON_FLAG] === true,
     };
   }
@@ -150,23 +158,6 @@ class UpdateRequestCommand {
       resource: resourceDefinition,
       failureErrorCode: this.buildFailureErrorCode(parseResult.crudResourceDefinition, 'UPDATE'),
     });
-  }
-
-  buildOptionMap(commandArguments, startIndex) {
-    const optionMap = {};
-
-    for (let index = startIndex; index < commandArguments.length; index += 1) {
-      const commandArgument = commandArguments[index];
-      if (commandArgument === JSON_FLAG) {
-        optionMap[JSON_FLAG] = true;
-        continue;
-      }
-
-      optionMap[commandArgument] = commandArguments[index + 1];
-      index += 1;
-    }
-
-    return optionMap;
   }
 
   buildMissingRequiredOptionNames(optionMap, requiredOptionNames) {

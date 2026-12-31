@@ -31,7 +31,7 @@ describe('UpdateRequestCommand', () => {
       assert.equal(calls[0].explicitEnvironment, 'staging');
     });
 
-    it('should preserve a missing environment value for validation instead of using the default', async () => {
+    it('should reject a missing environment option value', async () => {
       // Arrange
       const { UpdateRequestCommand } = await import(updateRequestCommandModuleUrl);
       const command = new UpdateRequestCommand();
@@ -40,7 +40,8 @@ describe('UpdateRequestCommand', () => {
       const parsed = command.parseCommandArguments([...['update', 'request', '--request-handle', 'example', '--file', 'definition.json'], '--environment']);
 
       // Assert
-      assert.equal(parsed.environment, '');
+      assert.equal(parsed.ok, false);
+      assert.equal(parsed.message, 'Invalid command option or missing option value.');
     });
 
     it('should report the selected environment failure without running the resource operation', async () => {
@@ -837,8 +838,6 @@ describe('UpdateRequestCommand', () => {
       const exitCode = await updateRequestCommand.run([
         'update',
         'widget',
-        '--request-id',
-        'request-1',
         '--file',
         '/tmp/widget.json',
         '--base-url',

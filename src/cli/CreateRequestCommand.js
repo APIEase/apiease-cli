@@ -9,6 +9,7 @@ import { CrudResourceDefinitionCollection } from '../crud/CrudResourceDefinition
 import { ApiEaseCommandConfigurationResolver } from './ApiEaseCommandConfigurationResolver.js';
 import { RequestDefinitionFileLoader } from './RequestDefinitionFileLoader.js';
 import { ResourceDefinitionFileWriter } from './ResourceDefinitionFileWriter.js';
+import { parseCrudCommandOptions } from './CommandOptionParser.js';
 
 const JSON_FLAG = '--json';
 const AUTO_UPDATE_SOURCE_IDENTIFIER_FLAG = '--auto-update-source-identifier';
@@ -93,7 +94,15 @@ class CreateRequestCommand {
       return this.buildParseFailure(`Unsupported resource: ${resourceName}.`);
     }
 
-    const optionMap = this.buildOptionMap(commandArguments, 2);
+    const options = parseCrudCommandOptions(commandArguments.slice(2), {
+      valueOptions: ['--file'],
+      booleanOptions: [JSON_FLAG, AUTO_UPDATE_SOURCE_IDENTIFIER_FLAG],
+    });
+    if (!options.ok) {
+      return this.buildParseFailure(options.message, crudResourceDefinition);
+    }
+
+    const { optionMap } = options;
     const missingRequiredOptionNames = this.buildMissingRequiredOptionNames(optionMap, COMMAND_REQUIRED_OPTION_NAMES);
     if (missingRequiredOptionNames.length > 0) {
       return this.buildParseFailure(
@@ -109,7 +118,7 @@ class CreateRequestCommand {
       apiBaseUrl: optionMap['--base-url'],
       shopDomain: optionMap['--shop-domain'],
       apiKey: optionMap['--api-key'],
-      environment: Object.hasOwn(optionMap, '--environment') ? optionMap['--environment'] ?? '' : undefined,
+      environment: optionMap['--environment'],
       json: optionMap[JSON_FLAG] === true,
       autoUpdateSourceIdentifier: optionMap[AUTO_UPDATE_SOURCE_IDENTIFIER_FLAG] === true,
     };
@@ -268,28 +277,6 @@ class CreateRequestCommand {
       filePath: parseResult.filePath,
       resourceDefinition,
     });
-  }
-
-  buildOptionMap(commandArguments, startIndex) {
-    const optionMap = {};
-
-    for (let index = startIndex; index < commandArguments.length; index += 1) {
-      const commandArgument = commandArguments[index];
-      if (commandArgument === JSON_FLAG) {
-        optionMap[JSON_FLAG] = true;
-        continue;
-      }
-
-      if (commandArgument === AUTO_UPDATE_SOURCE_IDENTIFIER_FLAG) {
-        optionMap[AUTO_UPDATE_SOURCE_IDENTIFIER_FLAG] = true;
-        continue;
-      }
-
-      optionMap[commandArgument] = commandArguments[index + 1];
-      index += 1;
-    }
-
-    return optionMap;
   }
 
   buildMissingRequiredOptionNames(optionMap, requiredOptionNames) {

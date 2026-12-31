@@ -362,6 +362,7 @@ describe('TopLevelCliCommandRouter', () => {
         '  read <request|widget|variable|function>     Read a resource by identifier.',
         '  update <request|widget|variable|function>   Update a resource by identifier from a definition file.',
         '  delete <request|widget|variable|function>   Delete a resource by identifier.',
+        '  config --environment <name>       Show local profile configuration.',
         '  init [project-name] [--from-existing-resources]   Initialize a new APIEase project.',
         '  pull                              Pull verified Project API resources.',
         '  design-context [--resource-path <path>]   Report project status and check the synchronization baseline.',

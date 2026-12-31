@@ -31,7 +31,7 @@ describe('CreateRequestCommand', () => {
       assert.equal(calls[0].explicitEnvironment, 'staging');
     });
 
-    it('should preserve a missing environment value for validation instead of using the default', async () => {
+    it('should reject a missing environment option value', async () => {
       // Arrange
       const { CreateRequestCommand } = await import(createRequestCommandModuleUrl);
       const command = new CreateRequestCommand();
@@ -40,7 +40,8 @@ describe('CreateRequestCommand', () => {
       const parsed = command.parseCommandArguments([...['create', 'request', '--file', 'definition.json'], '--environment']);
 
       // Assert
-      assert.equal(parsed.environment, '');
+      assert.equal(parsed.ok, false);
+      assert.equal(parsed.message, 'Invalid command option or missing option value.');
     });
 
     it('should report the selected environment failure without running the resource operation', async () => {

@@ -1,6 +1,7 @@
 import { CrudResourceDefinitionCollection } from '../crud/CrudResourceDefinitionCollection.js';
 
 const CREATE_COMMAND_NAME = 'create';
+const CONFIG_COMMAND_NAME = 'config';
 const DELETE_COMMAND_NAME = 'delete';
 const APPLY_COMMAND_NAME = 'apply';
 const DESIGN_CONTEXT_COMMAND_NAME = 'design-context';
@@ -13,6 +14,11 @@ const UPDATE_COMMAND_NAME = 'update';
 const VALIDATE_COMMAND_NAME = 'validate';
 const VERSION_FLAG = '--version';
 const HELP_FLAG = '--help';
+const PROFILE_PROJECT_COMMANDS = new Set([
+  APPLY_COMMAND_NAME, DESIGN_CONTEXT_COMMAND_NAME, INIT_COMMAND_NAME, PULL_COMMAND_NAME, VALIDATE_COMMAND_NAME,
+]);
+const PROFILE_SELECTOR = '--environment';
+const PROFILE_OPTIONS = new Set([PROFILE_SELECTOR, '--api-key', '--base-url', '--shop-domain']);
 
 class TopLevelCliCommandRouter {
   constructor({
@@ -35,6 +41,7 @@ class TopLevelCliCommandRouter {
     renameProjectResourceCommand,
     upgradeProjectCommand,
     versionCommand,
+    profileConfigurationCommand,
   }) {
     const commandName = commandArguments[0];
     if (!commandName) {
@@ -47,6 +54,15 @@ class TopLevelCliCommandRouter {
 
     if (commandName === HELP_FLAG) {
       return { ok: true, help: true };
+    }
+
+    const profileOptionError = findProjectProfileOptionError(commandArguments);
+    if (profileOptionError) {
+      return this.buildFailureResult(profileOptionError);
+    }
+
+    if (commandName === CONFIG_COMMAND_NAME) {
+      return this.buildSuccessResult(profileConfigurationCommand);
     }
 
     if (commandName === INIT_COMMAND_NAME) {
@@ -106,6 +122,7 @@ class TopLevelCliCommandRouter {
       `  read ${supportedResourceToken}     Read a resource by identifier.`,
       `  update ${supportedResourceToken}   Update a resource by identifier from a definition file.`,
       `  delete ${supportedResourceToken}   Delete a resource by identifier.`,
+      '  config --environment <name>       Show local profile configuration.',
       '  init [project-name] [--from-existing-resources]   Initialize a new APIEase project.',
       '  pull                              Pull verified Project API resources.',
       '  design-context [--resource-path <path>]   Report project status and check the synchronization baseline.',
@@ -182,6 +199,28 @@ class TopLevelCliCommandRouter {
       message,
     };
   }
+}
+
+function findProjectProfileOptionError([commandName, ...args]) {
+  if (!PROFILE_PROJECT_COMMANDS.has(commandName)) return null;
+
+  const optionNames = args.map(argument => argument.split('=', 1)[0]);
+  if (!optionNames.includes(PROFILE_SELECTOR)) return null;
+
+  const seenOptions = new Set();
+  for (const [index, option] of optionNames.entries()) {
+    if (!PROFILE_OPTIONS.has(option)) continue;
+    if (seenOptions.has(option)) return `Specify ${option} only once when selecting a named profile.`;
+    seenOptions.add(option);
+
+    const argument = args[index];
+    if (argument !== option) {
+      return `Pass the value for ${option} as a separate argument when selecting a named profile.`;
+    }
+    const value = args[index + 1];
+    if (!value || value.startsWith('--')) return `Missing value for ${option}.`;
+  }
+  return null;
 }
 
 export { TopLevelCliCommandRouter };
